@@ -60,8 +60,11 @@ Tools to install on the local terminal. Each version is paired with where it com
 | kiro-cli | 2.29.1 (V2 engine, interactive mode) | [Stage 2](stage-2-aimf-modern-dotnet.md) |
 | atx | 3.18.0 | [Stage 2](stage-2-aimf-modern-dotnet.md) |
 | AIMF | v0.11.0 | Pinned by `scripts/aimf/setup-workspace.sh` |
+| AWSSDK.S3 | 4.0.104.2 (pinned at measurement time) | The version at the 2026-10 measurement. The current `app/modern` csproj pins 4.0.104.8 |
 | tmux | Version not recorded | Used to drive the AIMF session |
 | pandoc | 3.12.1 (installed while preparing AIMF) | Preparation record of 2026-10-12 |
+
+AIMF version note: the results in this document are from v0.11.0. The AIMF upstream CHANGELOG ([sample-ai-modernization-flow](https://raw.githubusercontent.com/aws-samples/sample-ai-modernization-flow/main/CHANGELOG.md), read on 2026-12-22) records that v0.12.0 (2026-11-23) changed the record rules. The run was not repeated on v0.12.0 (`documented`).
 
 atx is the CLI for AWS Transform custom. On 2026-10-10 it was confirmed that the ap-northeast-1 registry
 lists two transformations. Using kiro-cli requires credits.
@@ -79,6 +82,8 @@ Each stage builds on the configuration of the previous one. The single volume `a
 | 3 | `deploy.sh stage3`, `lambda_invoke.py` | `appmod-stage3`, Lambda worker and probe results, `b3` | `.private/runs/s3m-<UTC>/` |
 
 ![Stage flow from stage 0 to 3. The Windows EC2 instance uses SMB 3.0, the Linux EC2 instance uses NFS 4.1, the stage 2 Linux EC2 instance uses NFS 4.1 and cifs 3.0, and the stage 3 Lambda function uses S3 Access Points. All reach one volume, appdata.](../_assets/images/appmod-stage-flow-en.svg)
+
+Figure 1: The flow from stage 0 to 3. The volume at the bottom stays one. Containerization is a branch and was not measured this time.
 
 Dark version: [SVG](../_assets/images/appmod-stage-flow-en-dark.svg) / [PNG](../_assets/images/png/appmod-stage-flow-en-dark@2x.png). Light version as PNG: [PNG](../_assets/images/png/appmod-stage-flow-en@2x.png).
 
@@ -766,6 +771,7 @@ All of the following are estimates or single observations; invoices were not obs
 
 | Item | Value | Basis |
 |---|---|---|
+| Base estimate (first build) | $19.23 for 24 hours | Estimate for the first build (2026-10-07). The tag-attributed amount is $6.31. The uptime is not settled, so it is not compared with the estimate (the arithmetic from approval to deletion is in "Arithmetic estimate of billed hours" in the [Verification environment](environment.md)) |
 | Base estimate | $57.71 for 72 hours (approved 2026-10-11) | Approval record. Torn down after about 33.6 hours |
 | Base observed amount (what tag could attribute) | $21.18 (FSx for ONTAP $12.03, EC2 $6.36, VPC $2.77, S3 $0.02; excluding AD) | Cost Explorer, read on 2026-10-13, `Estimated: true`, Credit and Refund excluded |
 | Base creation time | About 33 minutes (2026-10-07, once) | [Verification environment](environment.md) |

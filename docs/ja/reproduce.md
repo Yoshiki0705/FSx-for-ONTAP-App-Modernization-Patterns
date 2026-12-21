@@ -56,6 +56,7 @@ AWS 側の前提は次のとおり。
 | kiro-cli | 2.29.1（V2 エンジンの対話モード） | [段階 2](stage-2-aimf-modern-dotnet.md) |
 | atx | 3.18.0 | [段階 2](stage-2-aimf-modern-dotnet.md) |
 | AIMF | v0.11.0 | `scripts/aimf/setup-workspace.sh` が固定する |
+| AWSSDK.S3 | 4.0.104.2（測定時に固定） | 2026-10 の測定時の版。現在の `app/modern` の csproj は 4.0.104.8 を固定している |
 | tmux | 版は記録していない | AIMF セッションの駆動に使った |
 | pandoc | 3.12.1（AIMF の準備で導入した） | 2026-10-12 の準備記録 |
 
@@ -75,6 +76,8 @@ atx は AWS Transform custom の CLI で、ap-northeast-1 のレジストリに 
 | 3 | `deploy.sh stage3`、`lambda_invoke.py` | `appmod-stage3`、Lambda の worker と probe の結果、`b3` | `.private/runs/s3m-<UTC>/` |
 
 ![段階 0 から 3 までの流れ。Windows EC2 は SMB 3.0、Linux EC2 は NFS 4.1、段階 2 の Linux EC2 は NFS 4.1 と cifs 3.0、段階 3 の Lambda は S3 Access Points で、いずれも 1 つのボリューム appdata に届く。](../_assets/images/appmod-stage-flow.svg)
+
+図 1: 段階 0 から 3 までの流れ。下段のボリュームは 1 つのままである。コンテナ移行は分岐で、今回は測っていない。
 
 ダーク版: [SVG](../_assets/images/appmod-stage-flow-dark.svg) / [PNG](../_assets/images/png/appmod-stage-flow-dark@2x.png)。ライト版の PNG: [PNG](../_assets/images/png/appmod-stage-flow@2x.png)。
 
@@ -687,6 +690,7 @@ Lambda から FSx for ONTAP S3 Access Points 経由で同じボリュームを�
 
 | 項目 | 値 | 根拠 |
 |---|---|---|
+| 基盤（1 回目）の見積り | 24 時間で $19.23 | 1 回目の構築（2026-10-07）の見積り。タグで帰属できた額は $6.31。稼働時間が確定していないので、見積りとは比べていない（承認から削除までの算術は[検証環境](environment.md)の「課金時間の算術見積り」） |
 | 基盤の見積り | 72 時間で $57.71（2026-10-11 の承認） | 承認記録。破棄は約 33.6 時間後 |
 | 基盤の実額（タグで帰属できた分） | $21.18（FSx for ONTAP $12.03、EC2 $6.36、VPC $2.77、S3 $0.02。AD を除く） | Cost Explorer、2026-10-13 に読み取り、`Estimated: true`、Credit と Refund を除外 |
 | 基盤の作成時間 | 約 33 分（2026-10-07、1 回） | [検証環境](environment.md) |

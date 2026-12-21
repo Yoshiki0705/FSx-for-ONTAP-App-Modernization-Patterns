@@ -67,6 +67,8 @@ whether the Systems Manager traffic went through the endpoints was not checked.
 
 ![Test environment. The Windows EC2 instance reaches FSx for ONTAP over SMB, and the Linux EC2 instance over NFS 4.1 and SMB 3.0. A Lambda function in the VPC reaches FSx for ONTAP S3 Access Points through the S3 gateway endpoint. FSx for ONTAP joins AWS Managed Microsoft AD, and Secrets Manager holds the admin passwords.](../_assets/images/environment-architecture-en.svg)
 
+Figure 2: The test environment. The arrow labels give the path and its purpose (SMB, NFS 4.1, S3 API, credential retrieval, domain join).
+
 Dark version: [SVG](../_assets/images/environment-architecture-en-dark.svg) / [PNG](../_assets/images/png/environment-architecture-en-dark@2x.png). Light version as PNG: [PNG](../_assets/images/png/environment-architecture-en@2x.png).
 
 The access paths in the figure are the same as in the table below; no fact appears only in the figure.
@@ -227,6 +229,7 @@ The base ran from 2026-10-11T02:08:54Z (stack creation) to about 11:44Z on 2026-
 
 - The subtotal is the sum of the unrounded values (21.1801 USD) rounded to 21.18 USD, which also equals the sum of the rounded rows. Daily subtotals are not shown
 - `EC2 - Other` was below 0.00001 on both days and is omitted from the table
+- Rounding each daily value first and then adding can be off by 0.01 on some days. For 2026-10-11 the unrounded total is 13.8632, and the sum of the rounded rows is 13.87. Each row in the table is the two-day sum of the unrounded values, rounded afterwards
 
 Two costs could not be attributed.
 
@@ -244,6 +247,7 @@ The estimate's hourly rates prorated to 33.6 hours agreed with the tag-attribute
 | Total (attributable rows only) | 21.64 | 21.18 | −2% |
 
 The 4.80 USD in the AD row is an inference by the difference method, not an attribution by resource, and is excluded from the "attributable rows only" total (next section).
+The largest per-row difference is −3.06% (the FSx for ONTAP row, calculated from the table values as 12.03 ÷ 12.41 − 1; the table's "−3%" is its rounding).
 The approved 72-hour estimate totals 57.71 USD, which prorates to about 26.9 USD for 33.6 hours. The range confirmed as observed
 amounts is 21.18 USD, which excludes AD.
 The agreement confirms hourly rates, not an invoice. The AD share is not confirmed as an observed amount by resource.
@@ -299,7 +303,7 @@ Not in this 35.91 USD:
 
 - AD of the first build: an estimate only, about 1.6 USD from the estimate's time-based rate
 - Secrets Manager, CloudWatch and Lambda: not separable, estimated at 0.1 to 0.2 USD together
-- The four secrets created by the accident: expected to be under one cent
+- The four secrets created by the accident: expected to be about 0.015 USD (1.5 cents). The arithmetic is 4 secrets × 0.40 USD per month × 7 hours ÷ 730 hours (a month taken as 730 hours), and they were deleted about 7 hours after creation. The 0.40 USD per secret per month is a unit-price estimate, not an invoice figure
 
 The AWS Transform usage was offset by a credit of the same amount on a separate line, so its net was 0. Other credits in the account were not examined.
 None of these figures is an invoice amount, and no invoice was checked.
@@ -311,6 +315,20 @@ None of these figures is an invoice amount, and no invoice was checked.
 On 2026-10-11, Cost Explorer shows AWS Transform Usage of 103.49 agent minutes (3.6221 USD) and a Credit line of
 −3.6221 USD, a net of 0. The atx records show 92.46 minutes of analysis and 139.00 minutes of dotnet-modernization, 231.46 minutes in total.
 The gap between 103.49 and 231.46 minutes is unexplained. No cause is guessed here.
+
+## Record of the AWS Transform minute reconciliation
+
+> Evidence tier: the comparison of Cost Explorer hourly data (UTC) with the atx log (`debug.log`) is `verified` (one observation each, 2026-10-11, ap-northeast-1).
+> Whether the free tier is the cause is a `hypothesis`. The gap in the section above is not resolved by this comparison either.
+
+- How the minutes are counted: the atx figures of 92.46 and 139.00 minutes are sums over the main agent and the sub-agents, not wall-clock time (`verified`). Wall-clock time was about 15 minutes for the analysis and about 20 minutes for dotnet-modernization.
+  The pricing page says that agent minutes exceed wall-clock time when several agents run in parallel (`documented`; source: [AWS Transform pricing](https://aws.amazon.com/transform/pricing/)).
+  The analysis alone has 78.95 minutes on the main agent, which is already more than its wall-clock time of about 15 minutes, so it is not confirmed that parallelism by itself explains the difference
+- The analysis matches: Cost Explorer hourly data shows 63.318 minutes for the 09:00 hour and 29.147 for the 10:00 hour, 92.465 in total. This matches the same hours in the atx record (63.318 and 29.147)
+- Where the gap is: the Usage for the 11:00 UTC hour, when dotnet-modernization ran, is 11.025 minutes. The other 127.97 or so of the 139.00 minutes in the atx record do not appear as billable (calculated as 139.00 − 11.025)
+- Date and unit: both atx runs (the analysis and dotnet-modernization) fall within UTC 2026-10-11, so no run crosses a date boundary. The total from 1 September to 21 October is also 103.49 minutes. The unit is minutes (AgentMinute)
+- A possible free tier (`hypothesis`): the AWS announcement says AWS-managed .NET transformation includes 50,000 free agent minutes per month (the existence of the tier is `documented`; source: [the announcement of the AWS Transform .NET CLI](https://aws.amazon.com/about-aws/whats-new/2026/09/aws-transform-dotnet-cli/)). Most of the dotnet-modernization minutes may have fallen inside the tier, but no tier line appears in Cost Explorer and the amount consumed cannot be confirmed
+- Still unexplained: why exactly 11.025 minutes were billed. The seven PhaseValidator sub-agent runs (validation steps) in the same execution total 11.027 minutes, which is close to 11.025 but differs by 0.002 minutes, so chance cannot be ruled out. It is also unexplained why CloudWatch reports 144.75 minutes for dotnet-modernization against 139.00 in the atx record (a 5.75-minute difference)
 
 ## How estimates are produced
 

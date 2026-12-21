@@ -61,6 +61,8 @@ Systems Manager の通信がエンドポイントを通ったかは確かめて�
 
 ![実験環境の構成。Windows EC2 は SMB、Linux EC2 は NFS 4.1 と SMB 3.0 で FSx for ONTAP に届く。VPC 内の Lambda は S3 ゲートウェイエンドポイントを経由して FSx for ONTAP S3 Access Points に届く。FSx for ONTAP は AWS Managed Microsoft AD に参加し、Secrets Manager が管理者パスワードを保持する。](../_assets/images/environment-architecture.svg)
 
+図 2: 検証環境の構成。矢印のラベルは経路と用途（SMB、NFS 4.1、S3 API、認証情報の取得、ドメイン参加）である。
+
 ダーク版: [SVG](../_assets/images/environment-architecture-dark.svg) / [PNG](../_assets/images/png/environment-architecture-dark@2x.png)。ライト版の PNG: [PNG](../_assets/images/png/environment-architecture@2x.png)。
 
 図が示す経路は次の表と同じで、図にしか書かれていない事実はない。
@@ -209,6 +211,7 @@ FSx for ONTAP の API が返す SVM ID（`svm-` で始まる値）を渡した�
 
 - 小計は丸める前の値の和（21.1801 USD）を丸めた 21.18 USD で、表の丸めた行の和とも一致する。1 日ごとの小計は載せない
 - `EC2 - Other` はどちらの日も 0.00001 未満で、表から省いた
+- 日ごとの値を丸めてから足すと、0.01 ずれる日がある。2026-10-11 は、丸める前の合計 13.8632 に対し、丸めた行の合計は 13.87 である。表の各行は、2 日分の丸める前の値を足してから丸めている
 
 帰属できなかった費用は 2 つある。
 
@@ -226,6 +229,7 @@ FSx for ONTAP の API が返す SVM ID（`svm-` で始まる値）を渡した�
 | 合計（帰属できた行のみ） | 21.64 | 21.18 | −2% |
 
 AD の行の 4.80 USD は、リソース単位の帰属ではなく差分法による推定で、「帰属できた行のみ」の合計には入れていない（次節）。
+行ごとの差の最大は −3.06% である（FSx for ONTAP の行。表の値から 12.03 ÷ 12.41 − 1 で算出した値で、表の「−3%」はその丸め）。
 承認した 72 時間の見積り合計は 57.71 USD で、33.6 時間に按分すると約 26.9 USD になる。実額で確認できた範囲は、AD を除く 21.18 USD である。
 この一致は時間単価の確認であって、請求書の確認ではない。AD の分は、リソース単位の実額としては確かめられていない。
 AWS Transform の Cost Explorer 上の値は、タグで帰属できないため、この表に入れていない（[AWS Transform の利用分と同額のクレジット行](#aws-transform-の利用分と同額のクレジット行)）。
@@ -280,7 +284,7 @@ AWS Transform の Cost Explorer 上の値は、タグで帰属できないため
 
 - 1 回目の構築の AD。推定のみで、見積りの時間単価から約 1.6 USD
 - Secrets Manager、CloudWatch、Lambda。分離できず、見積りでは合計 0.1〜0.2 USD 程度
-- 事故で作った 4 つのシークレット。1 セント未満の見込み
+- 事故で作った 4 つのシークレット。約 0.015 USD（1.5 セント）の見込み。4 シークレット × 0.40 USD/月 × 7 時間 ÷ 730 時間（月を 730 時間とした按分）の算術で、作成の約 7 時間後に削除した。1 シークレットあたり 0.40 USD/月は単価に基づく見積りで、請求額ではない
 
 AWS Transform の利用分には、同額のクレジットが別の行で付いていて、純額は 0 だった。アカウントのほかのクレジットは調べていない。
 これらはいずれも請求書の値ではなく、請求書は確認していない。
@@ -292,6 +296,20 @@ AWS Transform の利用分には、同額のクレジットが別の行で付い
 2026-10-11 の Cost Explorer には、AWS Transform の Usage が 103.49 エージェント分（3.6221 USD）、Credit の行が
 −3.6221 USD で、純額は 0 と出ている。一方、atx の記録は分析 92.46 分と dotnet-modernization 139.00 分で、合計 231.46 分である。
 103.49 分と 231.46 分の差は、未解明である。原因は推測しない。
+
+## AWS Transform の分数の照合の記録
+
+> 証拠区分: Cost Explorer の時間別データ（UTC）と atx のログ（`debug.log`）の照合は `verified`（各 1 回、2026-10-11、ap-northeast-1）。
+> 無料枠が原因かどうかは `hypothesis`。上の節の差は、この照合でも解消していない。
+
+- 数え方: atx の 92.46 分と 139.00 分は、メイン agent とサブ agent の分の合計で、実時間ではない（`verified`）。実時間は、分析が約 15 分、dotnet-modernization が約 20 分である。
+  料金ページは、複数の agent が並行して動くと agent minute が実時間より増えると述べている（`documented`、出典は [AWS Transform の料金](https://aws.amazon.com/transform/pricing/)）。
+  ただし分析はメイン agent だけで 78.95 分あり、実時間の約 15 分を超える。並行だけで実時間との差が説明できるかは、確かめていない
+- 分析は一致: Cost Explorer の時間別データは 09 時 63.318 分、10 時 29.147 分で、合計 92.465 分である。atx の記録の同じ時間帯（63.318 分、29.147 分）に一致する
+- 差の所在: dotnet-modernization が動いた UTC 11 時の Usage は 11.025 分である。atx の記録 139.00 分との差の約 127.97 分は、課金対象に現れていない（139.00 − 11.025 から算出）
+- 日付と単位: atx の 2 つの実行（分析と dotnet-modernization）はどちらも UTC 2026-10-11 に収まり、日付またぎではない。9 月 1 日から 10 月 21 日までの合計も 103.49 分である。単位は分（AgentMinute）である
+- 無料枠の可能性（`hypothesis`）: AWS の発表は、AWS 管理の .NET 変換に月 50,000 分の無料 agent minute が含まれるとしている（枠の存在は `documented`、出典は [AWS Transform の .NET 変換 CLI の発表](https://aws.amazon.com/about-aws/whats-new/2026/09/aws-transform-dotnet-cli/)）。dotnet-modernization の分の大半が枠に入った可能性はあるが、Cost Explorer に枠の行は現れず、枠の消費量は確認できていない
+- 未解明: 11.025 分だけが課金対象になった理由。同じ実行の PhaseValidator（検証用のサブ agent）7 回の合計が 11.027 分で、11.025 分に近いが、0.002 分の差があり、偶然を除けない。CloudWatch の dotnet-modernization の合計 144.75 分が atx の 139.00 分と 5.75 分違う点も、理由を確認していない
 
 ## 見積りの出し方
 

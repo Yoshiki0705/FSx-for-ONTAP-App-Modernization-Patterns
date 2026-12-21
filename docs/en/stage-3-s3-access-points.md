@@ -206,7 +206,7 @@ browser, so a static HTML fetch does not show it. The Japanese page as of 2026-1
 find. The estimate uses these values. Because the Worker and the Probe mix reads and writes and the split is not
 measured, every assumed request is priced at the higher PUT/COPY/POST/LIST rate. At the GET and all-other rate
 (0.000000029 USD per request) the same 2,000 requests would be 0.000058 USD, against 0.00216 USD at the PUT/LIST
-rate (20 invocations × 100 requests; arithmetic, not an invoice figure). Amazon S3 list prices are higher and were
+rate (20 invocations × 100 requests; arithmetic, not an invoice figure). At the same unit price, 1,000,000 PUT or LIST requests come to 1.08 USD (0.00108 × 1,000 arithmetic; the billed amount is unconfirmed). Amazon S3 list prices are higher and were
 not used in this estimate.
 
 S3 data transfer is not included in the estimate's total. It depends on object sizes the estimate does not assume.
