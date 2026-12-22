@@ -60,6 +60,8 @@ AWS 側の前提は次のとおり。
 | tmux | 版は記録していない | AIMF セッションの駆動に使った |
 | pandoc | 3.12.1（AIMF の準備で導入した） | 2026-10-12 の準備記録 |
 
+AIMF の版に関する注記: この文書の結果は v0.11.0 のものである。AIMF の上流の CHANGELOG（[sample-ai-modernization-flow](https://raw.githubusercontent.com/aws-samples/sample-ai-modernization-flow/main/CHANGELOG.md)、2026-12-22 に確認）は、v0.12.0（2026-11-23）で記録の規則が変わったと記している。v0.12.0 では再実行していない（`documented`）。
+
 atx は AWS Transform custom の CLI で、ap-northeast-1 のレジストリに 2 つの変換が載っていることを
 2026-10-10 に確認した。kiro-cli の利用にはクレジットが要る。
 
