@@ -86,6 +86,11 @@ mvn -DskipTests package
 java -jar target/candidate-b-java-spring-background-nfs-1.0.0.jar
 ```
 
+On Amazon Linux 2023, Maven's default JDK does not accept release 21. Point `JAVA_HOME` at Amazon
+Corretto 21 explicitly; otherwise `mvn` fails with "release version 21 not supported". This is the
+article's statement of a build-environment trap; the repository's deployment unit mentions
+`JAVA_HOME` only in a comment.
+
 Evidence tier: Tier 1 (local/unit) establishes local algorithmic behavior only. The
 candidate-specific real-environment run (Tier 2/3) is complete and `verified` for this candidate on
 its recorded environment only (ap-northeast-1, ONTAP 9.18.1, NFS v4.1, Amazon Linux 2023 arm64,
@@ -93,3 +98,11 @@ Amazon Corretto 21, Spring Boot 4.1.2): 5 cases PASS, 1 SKIPPED (wait/retry, out
 slice). The cross-process `lock_contention` (a `null` FileLock) was confirmed with two JVMs on the
 NFS mount. Not a general compatibility statement and no .NET evidence reused. Per-run identifiers
 and raw artifacts are in the private Candidate B ledger, not here.
+
+## An observation from the two-host wait and retry check
+
+The article published on 2026-10-31 states one observation that this README holds no record of. During
+the two-host wait and retry check (ONTAP 9.18.1P6, NFS 4.1, Amazon Linux 2023 arm64), a start-marker file
+placed on the NFS volume was not found by the other host for about 30 seconds. The cause is unconfirmed,
+and it is a single observation that is not generalized. The start signal for the two hosts was switched
+to the process's standard output.
