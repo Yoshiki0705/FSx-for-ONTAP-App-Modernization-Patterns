@@ -54,6 +54,21 @@ diagnostic path only.
 The 1 MB single-call read limit is a documented ONTAP REST API-contract limit, not a sample
 property and not a general service limit; serving above it (multi-call) is a skipped case.
 
+## Statements from the published article that this README does not record
+
+The article published on 2026-10-31 states the following. The frozen mapping above is unchanged, and
+no record of the ONTAP error codes below is published in this repository, so they are statements of
+the article, not results of this README.
+
+| Subject | Statement of the article |
+|---|---|
+| Listing with `Accept: multipart/form-data` | HTTP 406, ONTAP error code 262269. A directory listing uses `Accept: application/json`; reading bytes branches between multipart and `length` |
+| A path that does not exist | HTTP 404, ONTAP error code 6684674 |
+| An SVM-scoped user on the cluster management LIF | HTTP 401, because there is no SVM REST management LIF |
+| Roles | File-system-level roles are fixed (`fsxadmin`, `fsxadmin-readonly`); custom roles exist only at the SVM level. Documented by AWS ([Roles and users](https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/roles-and-users.html), read 2026-12-22) |
+| TLS termination | On FSx for ONTAP S3 Access Points (Candidate C) the AWS-managed endpoint terminates TLS, so the client does not handle a certificate; a certificate for a custom domain is AWS Certificate Manager territory and separate from the ONTAP certificate. This candidate differs: the ONTAP management endpoint presents ONTAP's own certificate, which is what the TLS paragraph above covers |
+| Cold start and ENI | The article lists them as a consideration for a Lambda inside the VPC. No measurement of either is recorded here |
+
 ## Layout
 
 | Path | Contents |
