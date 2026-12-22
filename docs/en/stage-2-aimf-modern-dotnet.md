@@ -79,6 +79,7 @@ The result of one session on 2026-10-12, from the record (one run).
 
 - Independent verification ran once. The missing-feature check was REFUTED and the scope check was UPHELD (1 finding). The finding was handled in ADR-5 and AP-14, with 0 items carried over.
 - Negative test: a temporary violating file was injected to confirm the detectors catch AP-1 to AP-13 (13 caught, 0 missed, 2026-10-12).
+- Build and publish output that AIMF produced (one record, 2026-10-12): 0 build warnings and 8 tests passed (later 54 passed). The self-contained Linux publish output was 196 files (81 MB), and the sha256 of all 196 files matched after deployment.
 - The session used about 284 Kiro credits. The user set the cap to 5,000. This document does not
   convert credits into an amount.
 
