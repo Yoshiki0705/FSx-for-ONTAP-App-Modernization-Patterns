@@ -127,7 +127,7 @@ def main() -> int:
         return selftest()
     total = 0
     for p in sorted(ROOT.rglob("*.md")):
-        if any(part in SKIP for part in p.parts):
+        if any(part in SKIP for part in p.relative_to(ROOT).parts):
             continue
         hits = violations(p.read_text(encoding="utf-8"))
         if not hits:
