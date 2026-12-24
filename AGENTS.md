@@ -74,6 +74,8 @@ Never promote a tier without adding its evidence; downgrading is always allowed.
 distinct: sample run vs production estimate, this test environment vs a general service limit,
 design consideration vs legal or compliance judgment, AI assistive signal vs final decision.
 
+Before writing a spec, limit or performance figure for FSx for ONTAP, or reporting a condition as unconfirmed or undocumented, read the AWS [Quotas](https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/limits.html) and [Performance](https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/performance.html) pages in full. Hub notes and past records do not replace them. Procedure: [docs/agent/primary-sources.md](docs/agent/primary-sources.md).
+
 ## Public-output safety
 
 This repository will be public; git history is permanent. Never commit personal names, e-mail
