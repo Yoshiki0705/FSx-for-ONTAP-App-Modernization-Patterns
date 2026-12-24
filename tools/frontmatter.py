@@ -108,6 +108,6 @@ IGNORED_DIRS: tuple[str, ...] = (
 def iter_markdown(root: Path, *, skip: tuple[str, ...] = IGNORED_DIRS):
     """Yield every tracked Markdown file under root, skipping excluded directories."""
     for path in sorted(root.rglob("*.md")):
-        if any(part in skip for part in path.parts):
+        if any(part in skip for part in path.relative_to(root).parts):
             continue
         yield path
