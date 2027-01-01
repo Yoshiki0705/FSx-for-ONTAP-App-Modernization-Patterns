@@ -896,8 +896,9 @@ Resources:
       ToPort: 443
       SourceSecurityGroupId: !Ref ClientSecurityGroup
       Description: >-
-        ONTAP REST API. The SMB share, export policy rules, name mappings and FlexClones have no
-        FSx for ONTAP API action, so the Linux client calls ONTAP REST directly.
+        ONTAP REST API. The SMB share, export policy rules and name mappings have no FSx for ONTAP
+        API action, so the Linux client calls ONTAP REST directly. FlexClones can also be created
+        through the Amazon FSx API since 2026-11-23.
 
   # ------------------------------------------------------------------ IAM
 
