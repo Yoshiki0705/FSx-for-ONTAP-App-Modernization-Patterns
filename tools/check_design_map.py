@@ -2,7 +2,8 @@
 """Check docs/ja/design-map.md and docs/en/design-map.md.
 
 Offline checks (run by `make design-map`):
-  - shape: 7 tables in order: index, routes, then five aspect tables with 4 columns
+  - shape: the first 7 tables in order: index, routes, then five aspect tables with 4 columns;
+    any later table must have no empty cell and a link in every row
   - every aspect table has the same routes, in the same order, as the routes table
   - the routes table links every stage, candidate and branch document on disk and every
     app/candidate-*/README.md, so a new record without a row fails
@@ -81,15 +82,15 @@ def disk_records(root: Path) -> set[str]:
 def check_page(path: Path, root: Path) -> tuple[list[str], list[list[list[str]]]]:
     errors: list[str] = []
     tbs = tables(path.read_text(encoding="utf-8"))
-    if len(tbs) != N_TABLES:
-        return [f"{path}: expected {N_TABLES} tables, found {len(tbs)}"], tbs
+    if len(tbs) < N_TABLES:
+        return [f"{path}: expected at least {N_TABLES} tables, found {len(tbs)}"], tbs
     routes = tbs[1]
     route_names = [r[0] for r in routes[1:]]
     linked = " ".join(c for r in routes[1:] for c in r)
     for name in sorted(disk_records(root)):
         if name not in linked:
             errors.append(f"{path}: routes table does not link {name}")
-    for i, tb in enumerate(tbs[2:], start=2):
+    for i, tb in enumerate(tbs[2:N_TABLES], start=2):
         if any(len(r) != ASPECT_COLS for r in tb):
             errors.append(
                 f"{path}: table {i} must have {ASPECT_COLS} columns in every row"
@@ -105,6 +106,12 @@ def check_page(path: Path, root: Path) -> tuple[list[str], list[list[list[str]]]
                 errors.append(f"{label} needs a link in columns 3 and 4")
             if not LINK.search(r[1]) and not any(m in r[1] for m in NO_RECORD):
                 errors.append(f"{label} column 2 needs a link or a no-record statement")
+    for i, tb in enumerate(tbs[N_TABLES:], start=N_TABLES):
+        for r in tb[1:]:
+            if any(not c for c in r) or not any(LINK.search(c) for c in r):
+                errors.append(
+                    f"{path}: table {i} row '{r[0]}' needs no empty cell and a link"
+                )
     for tb in tbs:
         for r in tb:
             for c in r:
@@ -229,6 +236,8 @@ def selftest() -> int:
             return run(root)
 
         good = page("ja")
+        extra = "\n| 層 | 読む場所 |\n|---|---|\n| a | [x](https://example.test) |\n"
+        extra_bad = "\n| 層 | 読む場所 |\n|---|---|\n| a | none |\n"
         cases = {
             "good page passes": (errs(good) == [], True),
             "empty cell fails": (bool(errs(page("ja", c2=""))), True),
@@ -252,6 +261,11 @@ def selftest() -> int:
                 True,
             ),
         }
+        cases["a later table with a link passes"] = (errs(good + extra) == [], True)
+        cases["a later table row without a link fails"] = (
+            bool(errs(good + extra_bad)),
+            True,
+        )
         (root / "docs/ja/stage-9-new.md").write_text("x")
         cases["a new stage document without a row fails"] = (bool(errs(good)), True)
         bad = [k for k, (got, want) in cases.items() if got != want]
