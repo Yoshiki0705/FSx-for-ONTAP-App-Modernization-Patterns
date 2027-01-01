@@ -107,6 +107,9 @@ The current record does not establish Windows .NET 10 verification, universal S3
 | Stage 2: modernizing to .NET on Linux (includes the AIMF session record) | [Stage 2](docs/en/stage-2-aimf-modern-dotnet.md) |
 | Stage 3: partial serverless via S3 Access Points | [Stage 3](docs/en/stage-3-s3-access-points.md) |
 | Candidate A: running the .NET 10 `BackgroundService` on Linux/NFS as a systemd service | [Candidate A](docs/en/candidate-a-background-nfs.md) |
+| Candidate B: running a Java/Spring background worker on Linux/NFS | [Candidate B](app/candidate-b/README.md) |
+| Candidate C: a Python Lambda that reads and writes files through FSx for ONTAP S3 Access Points | [Candidate C](app/candidate-c/README.md) |
+| Candidate C-REST: a Python Lambda that reads files through the ONTAP REST API (a separate path from Candidate C) | [Candidate C-REST](app/candidate-c-rest/README.md) |
 | Lessons from the verification method (a measurement without a positive control is not a result, and others) | [Verification method lessons](docs/en/verification-method-lessons.md) |
 | Environment structure and cost estimates | [Verification environment](docs/en/environment.md) |
 | Sample application structure and the five behaviors | [Sample app](docs/en/sample-app.md) |

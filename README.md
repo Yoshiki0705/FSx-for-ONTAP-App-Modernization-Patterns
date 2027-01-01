@@ -107,6 +107,9 @@
 | 段階 2: Linux 上の新しい .NET へのモダナイゼーション（AIMF のセッション記録を含む） | [段階 2](docs/ja/stage-2-aimf-modern-dotnet.md) |
 | 段階 3: S3 Access Points による一部サーバーレス化 | [段階 3](docs/ja/stage-3-s3-access-points.md) |
 | Candidate A: .NET 10 `BackgroundService` を Linux/NFS 上で systemd サービスとして動かす | [Candidate A](docs/ja/candidate-a-background-nfs.md) |
+| Candidate B: Java/Spring のバックグラウンド処理を Linux/NFS 上で動かす（英語の README） | [Candidate B](app/candidate-b/README.md) |
+| Candidate C: Python の Lambda が FSx for ONTAP S3 Access Points でファイルを読み書きする（英語の README） | [Candidate C](app/candidate-c/README.md) |
+| Candidate C-REST: Python の Lambda が ONTAP REST API でファイルを読む（Candidate C とは別の経路。英語の README） | [Candidate C-REST](app/candidate-c-rest/README.md) |
 | 検証方法から得た教訓（対照のない計測は結果にならない、など） | [検証方法の教訓](docs/ja/verification-method-lessons.md) |
 | 検証環境の構成と費用の見積り | [検証環境](docs/ja/environment.md) |
 | サンプルアプリケーションの構成と 5 つの挙動 | [サンプルアプリ](docs/ja/sample-app.md) |
