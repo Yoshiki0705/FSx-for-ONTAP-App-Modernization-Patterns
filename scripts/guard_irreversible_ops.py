@@ -740,13 +740,18 @@ def resolution_cases() -> list[tuple[str, str, str, str, dict[str, str]]]:
     tmp = tempfile.TemporaryDirectory(prefix="guard-selftest-")
     resolution_cases.tmp = tmp  # type: ignore[attr-defined]
     root = tmp.name
+    # A pre-commit hook exports GIT_DIR; without this these calls would act on that repository.
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
     def repo(name: str, url: str, pushurl: str | None = None) -> str:
         path = os.path.join(root, name)
-        subprocess.run(["git", "init", "-q", path], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "init", "-q", path], check=True, capture_output=True, env=clean
+        )
         subprocess.run(
             ["git", "-C", path, "config", "--local", "remote.origin.url", url],
             check=True,
+            env=clean,
         )
         if pushurl is not None:
             subprocess.run(
@@ -760,12 +765,16 @@ def resolution_cases() -> list[tuple[str, str, str, str, dict[str, str]]]:
                     pushurl,
                 ],
                 check=True,
+                env=clean,
             )
         return path
 
     bare = os.path.join(root, "bare.git")
     subprocess.run(
-        ["git", "init", "-q", "--bare", bare], check=True, capture_output=True
+        ["git", "init", "-q", "--bare", bare],
+        check=True,
+        capture_output=True,
+        env=clean,
     )
     local_push = repo("local-push", "https://example.com/x.git", bare)
     web_only = repo("web-only", "https://example.com/x.git")
