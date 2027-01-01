@@ -1,0 +1,46 @@
+# FSx-for-ONTAP-App-Modernization-Patterns
+> Records of modernizing one sample application (`DocIntake`) while its data stays on Amazon FSx for
+> NetApp ONTAP: from .NET Framework 4.8 on Windows over SMB, to .NET 10 on Linux over NFS, and to a
+> .NET 10 managed-runtime Lambda through FSx for ONTAP S3 Access Points. Each claim carries its
+> evidence tier, date, region, and ONTAP version. This is evidence for the named application and the
+> recorded environment, not a compatibility statement for other runtimes or topologies.
+
+## How to read this repository
+Every result is tagged with one of four tiers. Treat the tier as the confidence signal.
+- `verified`: reproduced for the named slice and environment (ap-northeast-1, Single-AZ, one `appdata` volume, `ntfs` security style, ONTAP 9.19.1P2 and 9.19.1P3). The run id and date are in the text.
+- `field-observation`: observed once, not reproduced. Do not generalize it.
+- `documented`: stated in cited documentation or in a repository artifact, not executed here.
+- `open/not measured`: not executed, or outside the recorded slice. `hypothesis` is an untested expectation.
+Do not present `field-observation`, `hypothesis`, or `open/not measured` content as established fact.
+Numbers are meaningful only with the environment stated beside them. Cost figures here are estimates
+from agent minutes and prices, not invoices. Naming: "Amazon FSx for NetApp ONTAP" on first mention,
+"FSx for ONTAP" after that, and "S3 Access Points" written in full.
+
+## Entry points by question
+- [README (English)](README.en.md): Scope, the stage table, the evidence boundary, and the document index. Japanese is the primary language ([README.md](README.md)); English mirrors its structure.
+- [Design map](docs/en/design-map.md): For a given route (SMB, NFS, S3 Access Points, ONTAP REST API, containers, analytics and RAG), where to read cost, performance, access, data protection, and data use. Also the S3 Access Points authorization layers and where each kind of access log lands.
+- [Stage 0: SMB and NTFS starting point](docs/en/stage-0-smb-ntfs.md): The Windows .NET Framework 4.8 baseline.
+- [Stage 1: adding NFS to the same volume](docs/en/stage-1-multiprotocol.md): Why an NFS client is denied on an NTFS volume (name mapping, effective permissions), case-sensitivity differences between SMB and NFS with a positive control, and why `ls -l` mode bits do not show access.
+- [Stage 2: .NET on Linux with AIMF and AWS Transform custom](docs/en/stage-2-aimf-modern-dotnet.md): The two AWS Transform custom transformations with agent minutes and estimated cost, the independent check, and the decision to keep the `ntfs` security style.
+- [Stage 3: partly serverless through S3 Access Points](docs/en/stage-3-s3-access-points.md): Lambda over S3 Access Points, which of the five behaviors were measured or skipped (file locking has no S3 operation), the name mapping that appears only while an access point is attached, and the open question on AD-joined SVM reachability.
+- [Candidate A: .NET 10 BackgroundService on Linux/NFS](docs/en/candidate-a-background-nfs.md): systemd deployment and pitfalls found in a real environment.
+- [Candidate B: Java/Spring worker over NFS](app/candidate-b/README.md), [Candidate C: Python Lambda over S3 Access Points](app/candidate-c/README.md), [Candidate C-REST: Python Lambda over the ONTAP REST API](app/candidate-c-rest/README.md): Separate implementations with separate evidence. No evidence is shared across them. The READMEs are in English.
+- [Branch: containerization](docs/en/branch-containerization.md): Not verified in this repository. The Container-Datastore repository owns that evidence.
+- [Lessons on verification method](docs/en/verification-method-lessons.md): A measurement without a positive control is not a result.
+- [Reproduce](docs/en/reproduce.md): Order of steps, estimate-and-approval gate, cleanup, and what cannot be reproduced.
+- [Environment](docs/en/environment.md): The verification environment and observed costs.
+
+## For coding agents
+- [AGENTS.md](AGENTS.md): Naming, evidence tiers, public-output safety, and irreversible-operation rules.
+- [docs/agent/design-runbook.md](docs/agent/design-runbook.md): Procedure for choosing design, build, and operation steps from the design map.
+- [docs/agent/primary-sources.md](docs/agent/primary-sources.md): Which AWS pages to read in full before writing a limit or a performance figure.
+- [docs/agent/quality-gates.md](docs/agent/quality-gates.md): What each `make` gate checks.
+- [docs/agent/agent-card.json](docs/agent/agent-card.json): Machine-readable entry points and action policy.
+
+## Not covered
+- Other runtimes and topologies (Java web applications, ASP.NET, ECS, EKS, Multi-AZ), `unix` or `mixed` security styles, Windows .NET 10, production performance, SLOs, service limits, and production cost estimates.
+- SnapLock, snapshot locking, and Object Lock are not used here. Their behavior is not measured in this repository.
+
+## Related repositories
+- [Adoption Playbook (Hub)](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/en/README.md): General FSx for ONTAP knowledge and the journey map that shows how the repositories relate.
+- [Modernization journey map](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/reference/modernization-journey-map.md): Where this repository sits in the journey. Japanese.
