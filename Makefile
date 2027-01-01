@@ -152,6 +152,10 @@ app-candidates-python: ## app/candidate-c と candidate-c-rest の pytest（専�
 .PHONY: links
 links: ## 内部リンクの解決
 	$(PYTHON) tools/check_links.py
+.PHONY: design-map
+design-map: ## 設計マップの行が記録と一致し、日英の構造とリンク先が揃っているか（自己テストの後に走査）
+	@$(PYTHON) tools/check_design_map.py --selftest >/dev/null
+	$(PYTHON) tools/check_design_map.py
 
 # Not part of `ci` or `all`: it needs the network, gh, and a pushed pull request.
 .PHONY: pr-verify
@@ -236,7 +240,7 @@ deps-audit: ## 依存の既知脆弱性スキャン（Python: pip-audit、.NET: 
 	fi
 
 .PHONY: ci
-ci: lint audit links drift inbound-probes deps-audit app-modern app-candidate-b app-candidates-python test ## CI が呼ぶ集約ターゲット
+ci: lint audit links design-map drift inbound-probes deps-audit app-modern app-candidate-b app-candidates-python test ## CI が呼ぶ集約ターゲット
 
 .PHONY: all
 all: ci ## コミット前のゲート（ci と同じ）
@@ -246,6 +250,6 @@ all: ci ## コミット前のゲート（ci と同じ）
 # Same gates as `ci` without the language builds (dotnet, mvn, candidate venvs) and deps-audit,
 # which needs the network. `make ci` stays the full pre-commit gate.
 .PHONY: cross-repo-agent
-cross-repo-agent: lint audit links drift inbound-probes test ## ローカルの supervisor が呼ぶゲート（ビルドとネットワーク依存を除く ci）
+cross-repo-agent: lint audit links design-map drift inbound-probes test ## ローカルの supervisor が呼ぶゲート（ビルドとネットワーク依存を除く ci）
 	@mkdir -p docs/agent/notifications
 	@echo "cross-repo-agent: gates passed."
