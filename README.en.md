@@ -101,6 +101,7 @@ The current record does not establish Windows .NET 10 verification, universal S3
 | To read about | Go to |
 |---|---|
 | Reproducing the verification in your own environment, in order (prerequisites, estimate and approval, stages 0 to 3, teardown, what cannot be reproduced) | [Reproduction guide](docs/en/reproduce.md) |
+| Where to read cost, performance, accessibility, data protection, and data use for each path (an index into the Hub and neighboring Spokes) | [Design map](docs/en/design-map.md). The procedure for AI agents is in [Design, build, and operate procedure](docs/agent/design-runbook.md) |
 | Stage 0: the SMB and NTFS starting point | [Stage 0](docs/en/stage-0-smb-ntfs.md) |
 | Stage 1: adding NFS to the same volume | [Stage 1](docs/en/stage-1-multiprotocol.md) |
 | Stage 2: modernizing to .NET on Linux (includes the AIMF session record) | [Stage 2](docs/en/stage-2-aimf-modern-dotnet.md) |

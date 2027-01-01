@@ -5,11 +5,17 @@
   "description": "Agent for the FSx for ONTAP application modernization repository. Owns documentation quality, verification scripts and cross-repo reference integrity for this Spoke.",
   "skills": [
     "quality_gate",
-    "cross_repo_notification"
+    "cross_repo_notification",
+    "design_map"
   ],
+  "entry_points": {
+    "design_map": ["docs/ja/design-map.md", "docs/en/design-map.md"],
+    "runbook": "docs/agent/design-runbook.md"
+  },
   "quality_gates": [
     "make cross-repo-agent",
-    "make ci"
+    "make ci",
+    "make design-map"
   ],
   "cross_repo_targets": [
     {
@@ -19,7 +25,7 @@
     }
   ],
   "action_policy": {
-    "auto_allowed": ["lint", "audit", "links", "drift", "inbound_probes", "test"],
+    "auto_allowed": ["lint", "audit", "links", "drift", "inbound_probes", "design_map", "test"],
     "human_required": ["branch_create", "commit", "pr_create", "push", "cross_repo_write", "cloud_resource_create"]
   },
   "notification_dir": "docs/agent/notifications"
