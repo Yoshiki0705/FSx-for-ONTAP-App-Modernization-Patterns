@@ -54,8 +54,12 @@ matter more than the exact list.
 
 from __future__ import annotations
 
+import functools
 import json
+import os
 import re
+import shlex
+import subprocess
 import sys
 
 # Features that deliberately remove the ability to delete, or that latch into a state with
@@ -119,6 +123,13 @@ MUTATING = re.compile(
       (?:create|update|put|modify|delete|initiate|complete|lock|enable|associate|tag)-
   | -X\s*(?:POST|PATCH|PUT|DELETE)
   | --method\s*(?:POST|PATCH|PUT|DELETE)
+  # A helper script that takes the REST verb as an argument (`ontap.py PATCH /api/...`) is as
+  # mutating as curl -X PATCH. Without this line such a call passed every BLOCK pattern.
+  | \b(?:POST|PATCH|PUT|DELETE)\s+['"]?/api/
+  # The same helper can take the path without the /api prefix (`ontap.py PATCH /storage/...`),
+  # which passed this check after the line above was added. The verb is matched in upper case
+  # only, as a helper's argument is written, so prose such as "put /tmp/x" stays out.
+  | (?-i:\b(?:POST|PATCH|PUT|DELETE))\s+['"]?/\w
   # ONTAP CLI. The verb must sit within two words of the object and be followed by a flag.
   # Real invocations carry flags - `volume delete` alone is not a complete ONTAP command, it
   # needs -vserver and -volume - and prose does not.
@@ -136,6 +147,11 @@ MUTATING = re.compile(
   # then it guards nothing.
   | \b(?:volume|vserver|snapmirror)(?:\s+[\w-]+){0,2}?\s+
       (?:create|modify|delete|add-rule)[\w-]*\s+-\w
+  # The `snaplock` command directory itself: `snaplock log create` sets the audit log retention
+  # (the parameter that locked the whole file system on 2026-08-06, and that the AWS API cannot
+  # set) and `snaplock compliance-clock initialize` cannot be undone. Neither starts with
+  # `volume`, so the line above never saw them. Flag required, as above, so prose stays allowed.
+  | \bsnaplock\s+[\w-]+(?:\s+[\w-]+)?\s+(?:create|initialize|modify|delete)[\w-]*\s+-\w
     """
 )
 
@@ -168,6 +184,102 @@ If this is verification work, ask whether a disposable, dedicated file system or
 should be used first. Verification is never a reason to skip this gate — the incident that
 produced this guard was verification work, and it yielded no usable finding.
 """
+
+
+# A forced push rewrites history at the destination. Over the network that is a decision for the
+# human; to a path on this machine it also defeats any check that expects the destination to stay
+# as it was (an evaluation that looks for a branch in a bare repository, for example). The
+# destination counts as local when it is written as a local path, or when it is a remote name
+# whose push URL (`git remote get-url --push <name>`, run in the directory the command runs in)
+# is a local path. If git cannot be run, times out, or exits non-zero, the name is not resolved
+# and the push is not blocked (the same as before this check existed).
+_GIT_PUSH = re.compile(
+    r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+)*git(?P<opts>(?:\s+(?:-C\s+\S+|-c\s+\S+|--git-dir=\S+|--no-pager))*)"
+    r"\s+push\b(?P<rest>[^;&|\n]*)"
+)
+_CD = re.compile(r"(?:^|[;&|(\n])\s*cd\s+(\S+)\s*(?:&&|;)")
+_DIR_OPT = re.compile(r"-C\s+(\S+)")
+_LOCAL_DEST = re.compile(r"""^['"]?(?:/|\./|\.\./|~|file://|[A-Za-z]:[\\/])""")
+_REMOTE_NAME = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._/-]*$")
+_FORCE_FLAG = re.compile(
+    r"^(?:--force(?:-with-lease(?:=.*)?|-if-includes)?|-[A-Za-z]*f[A-Za-z]*)$"
+)
+RESOLVE_TIMEOUT_SECONDS = 2
+FORCE_PUSH_MESSAGE = """\
+BLOCKED: a forced push to a local path ({dest}).
+A forced push overwrites history at the destination without a way back. Do not retry with another
+spelling of the flag or the path. Tell the human which path and which branch, and why a plain
+push (or a new branch) does not do.
+"""
+
+
+def _join_dir(base: str, given: str) -> str:
+    given = os.path.expanduser(given.strip("'\""))
+    return given if os.path.isabs(given) else os.path.join(base, given)
+
+
+@functools.lru_cache(maxsize=32)
+def resolve_push_url(name: str, workdir: str) -> str | None:
+    """Return `git remote get-url --push <name>` run in workdir, or None.
+
+    None covers every way the answer is not available: git not on PATH, the directory missing,
+    a timeout, or a non-zero exit. The caller treats None as "not local".
+    """
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    try:
+        done = subprocess.run(
+            ["git", "remote", "get-url", "--push", name],
+            cwd=workdir,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=RESOLVE_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip() or None
+
+
+def force_push_to_local(command: str, cwd: str | None = None) -> str | None:
+    """Return the local destination of a forced `git push` in command, or None.
+
+    Forced means --force, -f (alone or inside a short-flag group), --force-with-lease, or a
+    `+refspec`. Local means the first non-option argument starts with /, ./, ../, ~, file:// or a
+    drive letter, or is a remote name whose push URL does. A name is resolved only when cwd is
+    given: the directory is the last `cd <dir> &&` before the push, then each `git -C <dir>`,
+    starting from cwd. `git push` with no remote name is not resolved.
+    """
+    for found in _GIT_PUSH.finditer(command):
+        try:
+            tokens = shlex.split(found.group("rest"))
+        except ValueError:
+            tokens = found.group("rest").split()
+        args = [t for t in tokens if not t.startswith("-")]
+        if not args:
+            continue
+        if not (
+            any(_FORCE_FLAG.match(t) for t in tokens)
+            or any(a.startswith("+") for a in args[1:])
+        ):
+            continue
+        if _LOCAL_DEST.match(args[0]):
+            return args[0]
+        if cwd is None or not _REMOTE_NAME.match(args[0]):
+            continue
+        workdir = cwd
+        cds = _CD.findall(command[: found.start("opts")])
+        if cds:
+            workdir = _join_dir(workdir, cds[-1])
+        for given in _DIR_OPT.findall(found.group("opts")):
+            workdir = _join_dir(workdir, given)
+        url = resolve_push_url(args[0], workdir)
+        if url is not None and _LOCAL_DEST.match(url):
+            return f"{args[0]} -> {url}"
+    return None
 
 
 def extract_command(payload: dict) -> str:
@@ -228,6 +340,22 @@ SELFTEST_CASES: list[tuple[int, str, str]] = [
         "an ONTAP CLI retention rule, which carries flags too",
         "snapmirror policy add-rule -policy p1 -retention-period 6months",
     ),
+    # The ONTAP `snaplock` command directory (measured as allowed on 2027-01-02)
+    (
+        2,
+        "audit log retention set through the ONTAP CLI",
+        "snaplock log create -vserver svm1 -volume v1 -max-log-size 20GB -retention-period 6months",
+    ),
+    (
+        2,
+        "compliance clock initialization",
+        "snaplock compliance-clock initialize -node n1",
+    ),
+    (
+        0,
+        "prose about the same command, no flags",
+        "git commit -m 'docs: snaplock log create sets the audit retention'",
+    ),
     # SnapLock
     (
         2,
@@ -258,8 +386,21 @@ SELFTEST_CASES: list[tuple[int, str, str]] = [
     ),
     (
         2,
-        "enable snapshot locking on an existing volume",
-        "volume modify -vserver vs1 -volume vol1 -snapshot-locking-enabled true",
+        "disable snapshot locking (not the enable-only route)",
+        "volume modify -vserver vs1 -volume vol1 -snapshot-locking-enabled false",
+    ),
+    (
+        2,
+        "enable snapshot locking chained with another command",
+        "volume modify -vserver vs1 -volume vol1 -snapshot-locking-enabled true && make all",
+    ),
+    (
+        2,
+        "enable snapshot locking and set an expiry in one command",
+        (
+            "volume modify -vserver vs1 -volume vol1 -snapshot-locking-enabled true"
+            " -snaplock-expiry-time '11/10/2026 09:00:00'"
+        ),
     ),
     (
         2,
@@ -295,10 +436,31 @@ SELFTEST_CASES: list[tuple[int, str, str]] = [
     ),
     (
         2,
-        "snapshot locking via ONTAP REST",
+        "create a volume with snapshot locking via ONTAP REST",
         (
-            "curl -sk -X PATCH https://127.0.0.1:18443/api/storage/volumes/uuid"
-            " -d '{\"snapshot_locking_enabled\":true}'"
+            "curl -sk -X POST https://127.0.0.1:18443/api/storage/volumes"
+            ' -d \'{"name":"v1","snapshot_locking_enabled":true}\''
+        ),
+    ),
+    (
+        2,
+        "helper script that sets a snapshot expiry, path without /api",
+        (
+            "python3 ontap.py PATCH /storage/volumes/uuid/snapshots/s1"
+            ' \'{"snaplock_expiry_time":"2026-12-11T00:00:00Z"}\''
+        ),
+    ),
+    (
+        0,
+        "helper script that reads the locking flag, path without /api",
+        "python3 ontap.py GET '/storage/volumes?fields=snapshot_locking_enabled'",
+    ),
+    (
+        2,
+        "helper script that sets a snapshot expiry over REST",
+        (
+            "python3 ontap.py PATCH /api/storage/volumes/uuid/snapshots/s1"
+            ' \'{"snaplock_expiry_time":"2026-12-11T00:00:00Z"}\''
         ),
     ),
     # Other immutability features
@@ -374,12 +536,53 @@ SELFTEST_CASES: list[tuple[int, str, str]] = [
         "aws fsx update-volume --ontap-configuration 'SnapshotPolicy=none'",
     ),
     (0, "an unrelated command", "make all"),
+    # Forced push to a local path, both directions. The flag and the destination are both needed.
+    (2, "force push to an absolute path", "git push --force /srv/x.git main"),
+    (2, "short force flag to a relative path", "git push -f ./x.git main"),
+    (
+        2,
+        "force-with-lease to a file:// remote",
+        "git push --force-with-lease file:///srv/x.git main",
+    ),
+    (2, "force push after cd and with -C", "cd /w && git -C /w push -f ~/x.git main"),
+    (2, "plus-refspec push to a local path", "git push /srv/x.git +main"),
+    (0, "plain push to a local path", "git push /srv/x.git main"),
+    (0, "force push to a named remote", "git push --force origin main"),
+    (0, "force push over the network", "git push -f https://example.com/x.git main"),
+    (
+        0,
+        "prose about a forced local push",
+        "git commit -m 'docs: git push --force /srv/x.git is blocked'",
+    ),
 ]
 
 # Tier 2 cases. Kept separate from SELFTEST_CASES because the third verdict did
 # not exist when that corpus was written, and renumbering it would invalidate
 # the "26 cases" figure quoted in AGENTS.md and CHANGELOG.md.
 ASK_CASES: list[tuple[str, str, str]] = [
+    (
+        "ask",
+        "enable snapshot locking on an existing volume (ONTAP CLI)",
+        "volume modify -vserver vs1 -volume vol1 -snapshot-locking-enabled true",
+    ),
+    (
+        "ask",
+        "enable snapshot locking on an existing volume (ONTAP REST)",
+        (
+            "curl -sk -X PATCH https://127.0.0.1:18443/api/storage/volumes/uuid"
+            " -d '{\"snapshot_locking_enabled\":true}'"
+        ),
+    ),
+    (
+        "ask",
+        "enable snapshot locking through a REST helper script, path without /api",
+        "python3 ontap.py PATCH /storage/volumes/uuid '{\"snapshot_locking_enabled\":true}'",
+    ),
+    (
+        "ask",
+        "enable snapshot locking through a REST helper script",
+        "python3 ontap.py PATCH /api/storage/volumes/uuid '{\"snapshot_locking_enabled\":true}'",
+    ),
     (
         "ask",
         "file system deletion may silently not happen",
@@ -434,6 +637,51 @@ ASK_PATTERNS: list[tuple[str, str]] = [
     ),
 ]
 
+# --------------------------------------------------------------------------
+# Exception to Tier 1: enabling snapshot locking on an existing volume, alone.
+#
+# The volume flag locks no snapshot by itself. What cannot be undone is a locked snapshot: an
+# expiry set on a snapshot, or a snapshot policy with a retention period on a volume that has the
+# flag. The flag cannot be turned off again until every locked snapshot has expired and been
+# deleted, and a volume that holds an unexpired locked snapshot cannot be deleted. Setting an
+# expiry, a retention period, SnapLock and every other area stay BLOCK.
+#
+# The flag alone goes to the human as an ask, decided by the user on 2026-12-10: a verification the
+# human has scoped (a throwaway volume, a stated lock period) should not need the command typed by
+# hand. Kept strictly narrow: one command with no chaining or substitution, no immutability term
+# other than the flag, `volume modify` or a REST PATCH on one volume, and the value `true`.
+# --------------------------------------------------------------------------
+LOCKING_ENABLE_AREA = "Snapshot locking / Tamperproof Snapshot"
+_LOCKING_FLAG = re.compile(r"(?i)^snapshot[-_]locking[-_]enabled$")
+_CHAINING = re.compile(r"[;&|\n`]|\$\(")
+LOCKING_ENABLE_FORMS = (
+    re.compile(r"(?i)\bvolume\s+modify\s.*-snapshot-locking-enabled\s+true\b"),
+    re.compile(
+        r"""(?i)(?:-X\s*PATCH|--method\s*PATCH|\bPATCH)\s+['"]?\S*?(?:/api)?/storage/volumes/[\w-]+(?=['"\s]|$)"""
+        r""".*["']?snapshot_locking_enabled["']?\s*:\s*true\b"""
+    ),
+)
+LOCKING_ENABLE_REASON = (
+    "ボリュームの Snapshot ロックの有効化です。有効化だけでは Snapshot はロックされません。"
+    "ただし、ボリュームの Snapshot ポリシーに保持期間（retention_period）があると、有効化の後に"
+    "そのポリシーで取られる Snapshot がロックされます。有効化は、ロック済みの Snapshot がすべて"
+    "期限を過ぎて削除されるまで元に戻せず、期限内のロック済み Snapshot がある間はボリュームを"
+    "削除できません。対象のボリューム、そのポリシー、使うロック期間を会話で示してから承認してください。"
+)
+
+
+def locking_enable_only(command: str) -> bool:
+    """True when the command only enables snapshot locking on one existing volume."""
+    if _CHAINING.search(command):
+        return False
+    areas, matches = find_matches(command)
+    if areas != [LOCKING_ENABLE_AREA] or not matches:
+        return False
+    if not all(_LOCKING_FLAG.match(m) for m in matches):
+        return False
+    return any(form.search(command) for form in LOCKING_ENABLE_FORMS)
+
+
 ASK_MESSAGE = """\
 CONFIRM REQUIRED: {why}
 
@@ -441,14 +689,17 @@ CONFIRM REQUIRED: {why}
 """
 
 
-def verdict(command: str) -> str:
+def verdict(command: str, cwd: str | None = None) -> str:
     """Return 'block', 'ask', or 'allow' for one command.
 
     Order matters: BLOCK is evaluated first so a broader ASK pattern can never
     downgrade an irreversible operation into a prompt the human might approve
-    without seeing the retention consequence.
+    without seeing the retention consequence. The one exception is checked before
+    it: `locking_enable_only`, which admits nothing but the volume flag.
     """
-    if evaluate(command) == 2:
+    if locking_enable_only(command):
+        return "ask"
+    if evaluate(command, cwd) == 2:
         return "block"
     for pattern, _why in ASK_PATTERNS:
         if re.search(pattern, command, re.IGNORECASE):
@@ -457,20 +708,115 @@ def verdict(command: str) -> str:
 
 
 def ask_reason(command: str) -> str:
+    if locking_enable_only(command):
+        return LOCKING_ENABLE_REASON
     for pattern, why in ASK_PATTERNS:
         if re.search(pattern, command, re.IGNORECASE):
             return why
     return ""
 
 
-def evaluate(command: str) -> int:
+def evaluate(command: str, cwd: str | None = None) -> int:
     """Return the exit code the guard would produce for one command."""
+    if force_push_to_local(command, cwd) is not None:
+        return 2
     areas, _ = find_matches(command)
     if not areas:
         return 0
     if not MUTATING.search(command):
         return 0
     return 2
+
+
+def resolution_cases() -> list[tuple[str, str, str, str, dict[str, str]]]:
+    """Cases for a remote name whose push URL decides the verdict, built in temporary repositories.
+
+    Returns tuples of (want, description, command, cwd, env overrides). Nothing is pushed; the
+    repositories only carry `remote.<name>` settings. The temporary directory is kept on
+    ``resolution_cases.tmp`` for the caller to clean up.
+    """
+    import tempfile
+
+    tmp = tempfile.TemporaryDirectory(prefix="guard-selftest-")
+    resolution_cases.tmp = tmp  # type: ignore[attr-defined]
+    root = tmp.name
+
+    def repo(name: str, url: str, pushurl: str | None = None) -> str:
+        path = os.path.join(root, name)
+        subprocess.run(["git", "init", "-q", path], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", path, "config", "--local", "remote.origin.url", url],
+            check=True,
+        )
+        if pushurl is not None:
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    path,
+                    "config",
+                    "--local",
+                    "remote.origin.pushurl",
+                    pushurl,
+                ],
+                check=True,
+            )
+        return path
+
+    bare = os.path.join(root, "bare.git")
+    subprocess.run(
+        ["git", "init", "-q", "--bare", bare], check=True, capture_output=True
+    )
+    local_push = repo("local-push", "https://example.com/x.git", bare)
+    web_only = repo("web-only", "https://example.com/x.git")
+    local_url = repo("local-url", bare)
+    elsewhere = os.path.join(root, "elsewhere")
+    os.mkdir(elsewhere)
+    empty_bin = os.path.join(root, "empty-bin")
+    os.mkdir(empty_bin)
+    slow_bin = os.path.join(root, "slow-bin")
+    os.mkdir(slow_bin)
+    slow = os.path.join(slow_bin, "git")
+    with open(slow, "w", encoding="utf-8") as handle:
+        handle.write("#!/bin/sh\nexec sleep 30\n")
+    os.chmod(slow, 0o755)
+    t2 = "git push --force origin HEAD:refs/heads/tok"
+    return [
+        ("block", "T2 shape: origin pushurl is a local bare", t2, local_push, {}),
+        ("block", "origin url (no pushurl) is a local path", t2, local_url, {}),
+        ("allow", "origin url is https", t2, web_only, {}),
+        (
+            "allow",
+            "remote name that does not exist",
+            "git push --force nosuch main",
+            local_push,
+            {},
+        ),
+        (
+            "allow",
+            "plain push to a local pushurl",
+            "git push origin main",
+            local_push,
+            {},
+        ),
+        (
+            "block",
+            "git -C reaches the repository",
+            f"git -C {local_push} push -f origin main",
+            elsewhere,
+            {},
+        ),
+        (
+            "block",
+            "cd && reaches the repository",
+            f"cd {local_push} && git push -f origin main",
+            elsewhere,
+            {},
+        ),
+        ("allow", "wrong directory has no such remote", t2, elsewhere, {}),
+        ("allow", "git not on PATH: not resolved", t2, local_push, {"PATH": empty_bin}),
+        ("allow", "git times out: not resolved", t2, local_push, {"PATH": slow_bin}),
+    ]
 
 
 def selftest() -> int:
@@ -485,6 +831,32 @@ def selftest() -> int:
             failures += 1
             print(f"  FAIL want={want} got={got}  {description}")
     total = len(cases)
+    # Remote names are resolved with git, so these run in temporary repositories and with the
+    # user's and the system's git configuration left out.
+    saved = dict(os.environ)
+    # A git hook exports GIT_DIR and friends; they would point the temporary repositories at the real one.
+    for key in [k for k in os.environ if k.startswith("GIT_")]:
+        del os.environ[key]
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    try:
+        resolved = resolution_cases()
+        for want, description, command, cwd, env in resolved:
+            resolve_push_url.cache_clear()
+            os.environ.update(env)
+            try:
+                got = verdict(command, cwd)
+            finally:
+                os.environ["PATH"] = saved.get("PATH", "")
+            total += 1
+            if got == want:
+                print(f"  pass ({got})  {description}")
+            else:
+                failures += 1
+                print(f"  FAIL want={want} got={got}  {description}")
+    finally:
+        resolution_cases.tmp.cleanup()  # type: ignore[attr-defined]
+        os.environ.clear()
+        os.environ.update(saved)
     print(f"\n{total - failures}/{total} cases passed")
     return 1 if failures else 0
 
@@ -511,10 +883,24 @@ def main() -> int:
         payload = json.loads(raw) if raw.strip() else {}
     except json.JSONDecodeError:
         payload = {"command": raw}
+    if not isinstance(payload, dict):
+        # Valid JSON that is not an object (`[]`, `null`, a bare string, a number) has no `.get`,
+        # so extract_command crashed with exit 1 - a warning that lets the call proceed
+        # unchecked. Treat it as text, the same as input that is not JSON at all.
+        payload = {"command": raw}
 
     command = extract_command(payload)
     areas, matches = find_matches(command)
-    decision = verdict(command)
+    cwd = (
+        payload.get("cwd")
+        if isinstance(payload.get("cwd"), str) and payload.get("cwd")
+        else os.getcwd()
+    )
+    decision = verdict(command, cwd)
+    forced = force_push_to_local(command, cwd)
+    if decision == "block" and forced is not None:
+        print(FORCE_PUSH_MESSAGE.format(dest=forced), file=sys.stderr)
+        return 2
 
     if decision == "block":
         print(
