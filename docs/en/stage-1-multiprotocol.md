@@ -193,6 +193,12 @@ explain NTFS denials is in the Hub note
   [security-style-and-permission-evaluation](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/en/domains/multiprotocol-identity/notes/security-style-and-permission-evaluation.md)).
   root was denied at the mapping step and `appreader` at the ACL step, in that order.
 
+> On whether a denial shows up in EMS, the Adoption Playbook has measurements (2027-01-02, first-generation Amazon FSx for NetApp ONTAP, ONTAP 9.19.1P4D3, ap-northeast-1, one observation each).
+> NFS export-policy denials (client mismatch, Kerberos-only, deny-all) made the client mount fail, but nothing appeared in EMS. SMB authentication failures (wrong password, disabled account, expired account, password change required at next logon) also produced nothing in EMS.
+> Name-resolution failures did appear. A UNIX principal that could not be mapped repeatedly logged `secd.nfsAuth.noNameMap`, and when the LDAP server used to resolve user names was unreachable, `secd.unixLookupFailure`, `secd.ldap.noServers` and `secd.conn.auth.failure` appeared.
+> In these measurements, EMS revealed the cause of a denial only for name-resolution or mapping failures; for export-policy and SMB authentication failures, the cause was found in the client-side error.
+> Details: [EMS routes by use case](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/observability/notes/ems-event-routes-by-use-case.md) (日本語).
+
 ## Findings from the measurement
 
 - NFS principals with no mapping (root included) surfaced as denials because no default Windows user
