@@ -181,6 +181,12 @@ EMS のイベントで切り分けた（NFS 側の表示だけでは NTFS の拒
   [security-style-and-permission-evaluation](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/multiprotocol-identity/notes/security-style-and-permission-evaluation.md)）。
   root が対応付けの段階で、`appreader` が ACL の段階で拒否されたのは、この順序どおりだった。
 
+> 拒否が EMS に出るかどうかについては、Adoption Playbook の実測（2027-01-02、第 1 世代の Amazon FSx for NetApp ONTAP、ONTAP 9.19.1P4D3、ap-northeast-1、各 1 回）がある。
+> NFS のエクスポートポリシーによる拒否（クライアント不一致、Kerberos のみ許可、全拒否）ではクライアントのマウントが失敗したが、EMS には何も出なかった。SMB の認証失敗（パスワード間違い、アカウントの無効化、期限切れ、次回ログオン時のパスワード変更）でも、EMS には何も出なかった。
+> 名前が解決できない場合は出た。マッピングできない UNIX の主体は `secd.nfsAuth.noNameMap` を繰り返し出し、ユーザー名の解決先の LDAP サーバーに到達できないと `secd.unixLookupFailure`、`secd.ldap.noServers`、`secd.conn.auth.failure` が出た。
+> この測定では、拒否の原因が EMS から分かったのは名前の解決や対応づけの失敗で、エクスポートポリシーや SMB の認証の失敗はクライアント側のエラーで調べた。
+> 詳細は [EMS の経路とユースケース](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/observability/notes/ems-event-routes-by-use-case.md)にある。
+
 ## 実測で判明した所見
 
 - 対応付けのない NFS の主体（root を含む）は、既定の Windows ユーザーを設定しないことで拒否として
