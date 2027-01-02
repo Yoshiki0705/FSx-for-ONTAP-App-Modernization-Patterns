@@ -32,6 +32,9 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 SIBLING = re.compile(r"^https://github\.com/([^/]+)/([^/]+)/blob/main/(.+?)(#.*)?$")
 NO_RECORD = ("記録はありません", "記録の記載はありません", "no record")
 N_TABLES = 7
+# A repository renamed on GitHub keeps a redirect, and a local clone can still name the old repository
+# in its origin URL. Map the current name (as linked from the pages) to the name the clone reports.
+CLONE_ALIASES = {"fsx-for-ontap-lakehouse-integrations": "fsxn-lakehouse-integrations"}
 ASPECT_COLS = 4
 
 
@@ -186,7 +189,9 @@ def verify_siblings(root: Path, base: Path) -> list[str]:
         _owner, repo, rel, _ = SIBLING.match(url).groups()
         if repo.lower() == root.name.lower():
             continue
-        clone = clones.get(repo.lower())
+        clone = clones.get(repo.lower()) or clones.get(
+            CLONE_ALIASES.get(repo.lower(), "")
+        )
         if clone is None:
             errors.append(f"no local clone of {repo} under {base}: {url}")
             continue
