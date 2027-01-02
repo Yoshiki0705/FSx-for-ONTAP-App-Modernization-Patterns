@@ -182,6 +182,8 @@ For step 11, Cost Explorer was checked per resource on 2026-10-09. All values ar
 - The EC2 amounts are lower than the arithmetic estimate, which counted every hour, because the instances were stopped between work sessions and the stopped time was not billed
 - Cost Explorer shows no per-resource amount for AWS Managed Microsoft AD or the interface endpoints. Another directory in the same account kept running, so the service total cannot separate them
 
+> Sources and steps: the Hub section [The period when deleting a clone does not yet let you delete the parent](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/432cbd5382c5418e7cf18a1ad27b0716b77518c8/docs/en/domains/data-protection/notes/flexclone-creation-routes-and-workloads.md#the-period-when-deleting-a-clone-does-not-yet-let-you-delete-the-parent) has the AWS and NetApp documentation (the recovery queue keeps a deleted volume for at least 12 hours; `volume recovery-queue purge`) and the steps to check and clear it on FSx for ONTAP.
+
 ## Arithmetic estimate of billed hours
 
 > Evidence tier: the times are `verified` (2026-10-07, ap-northeast-1). The start comes from the
