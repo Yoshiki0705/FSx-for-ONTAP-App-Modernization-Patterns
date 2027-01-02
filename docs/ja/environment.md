@@ -168,6 +168,8 @@ FSx for ONTAP の API が返す SVM ID（`svm-` で始まる値）を渡した�
 - EC2 は、作業の合間に止めた時間が課金されていないので、全時間で数えた算術見積りより少ない
 - AWS Managed Microsoft AD とインターフェイスエンドポイントは、リソース単位の金額が Cost Explorer に出ない。同じアカウントの別のディレクトリが稼働を続けているため、サービスの合計からは切り分けられない
 
+> 出典と手順: Hub の[クローンを消しても親を消せない期間](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/432cbd5382c5418e7cf18a1ad27b0716b77518c8/docs/ja/domains/data-protection/notes/flexclone-creation-routes-and-workloads.md#クローンを消しても親を消せない期間)に、AWS と NetApp のドキュメントの該当箇所（回復キューに 12 時間以上残ること、`volume recovery-queue purge`）と、FSx for ONTAP での確認と解消の手順があります。
+
 ## 課金時間の算術見積り
 
 > 証拠区分: 時刻は `verified`（2026-10-07、ap-northeast-1）。始点は承認記録、終点は削除の実行記録に
